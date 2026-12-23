@@ -4,7 +4,7 @@ Versions are the `version` in `.claude-plugin/plugin.json`. Newest first.
 
 ## 0.6.5 (2026-12-22)
 
-- Fix: inside side-stack, the items after the 6th could only be reached by answering the first ones. "+N more" is now a button, "Show N more", that opens the whole list; "Show less" goes back to 6.
+- Fix: inside side-stack only the first 6 items were drawn, so the others could only be reached by answering the first ones. Every item is drawn now; scroll the pane to see them.
 - New: each item has an "Ignore" button. The item leaves the list for good and Claude is told nothing. It also works on a subsession's item.
 
 ## 0.6.4 (2026-11-22)

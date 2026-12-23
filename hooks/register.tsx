@@ -15,8 +15,6 @@ const PANE = 'assumptions'
 const items = atom({ plugin: 'assumptions-pane', key: 'items' } as const, [])
 // null = not chosen yet: open while the list has anything. Hide/Show sets it; a new assumption opens it.
 const isExpanded = atom({ plugin: 'assumptions-pane', key: 'isExpanded' } as const, null)
-// In the stack: the person pressed "Show N more", so every item is drawn, not only the first STACK_ROWS.
-const showsAll = atom({ plugin: 'assumptions-pane', key: 'showsAll' } as const, false)
 const editing = atom({ plugin: 'assumptions-pane', key: 'editing' } as const, null)
 // Numbers keep counting after a clear and after a reload, so A3 in the chat always means one item.
 const nextId = atom({ plugin: 'assumptions-pane', key: 'nextId' } as const, 1)
@@ -56,9 +54,6 @@ const startedAtAtom = atom({ plugin: 'assumptions-pane', key: 'startedAt' } as c
 // environment at the first session start (then taken out of it).
 const subAtom = atom({ plugin: 'assumptions-pane', key: 'sub' } as const, null)
 
-// In the stack, the section keeps to this many items so it cannot push the
-// other sections off screen. "Show N more" draws the rest.
-const STACK_ROWS = 6
 const CONFIRM_MS = 5000
 const MAX_REMOVED = 300
 // Each process marks its own items, so two sessions in one folder never mix up
@@ -1099,7 +1094,7 @@ async function askClear($: EngineInterface): Promise<void> {
 
 // Draws the list. One view for both looks (terminal and app, see
 // stack-guest.tsx); today they draw the same tree. Alone it fills our own pane;
-// stacked it is one section of the side-stack pane, with a row budget and keys
+// stacked it is one section of the side-stack pane (which scrolls), with keys
 // prefixed "as-" so they never clash with another section's buttons. An empty
 // list is one heading line.
 async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, look: Look, isStacked: boolean, saved?: Assumption[]) {
@@ -1113,8 +1108,7 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
   // This folder's list, then the items of the subsessions this session started.
   const kids = await read($, kidsAtom)
   const own = saved !== undefined && held.length === 0 ? saved : held
-  // In the order they were logged, so in the stack's row budget a subsession's
-  // rows take their turn with this session's own.
+  // In the order they were logged, a subsession's rows among this session's own.
   const when = (a: Assumption): number => a.createdAt ?? a.at ?? 0
   const list = kids.length === 0 ? own : [...own, ...kids].sort((a, b) => when(a) - when(b))
   const editId = await read($, editing)
@@ -1136,9 +1130,6 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
     if (name !== undefined) return name
     return elsewhere.has(uid(a)) ? 'other session' : undefined
   }
-  const all = await read($, showsAll)
-  const shown = isStacked && !all ? list.slice(0, STACK_ROWS) : list
-  const hidden = list.length - shown.length
 
   // Empty: the heading alone, nothing to show or hide.
   if (list.length === 0) return heading($, e, look, 'assumptions-pane', 'Assumptions', '0')
@@ -1153,7 +1144,7 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
   return (
     <Box flexDirection="column" gap={1}>
       {header}
-      {shown.map(a => {
+      {list.map(a => {
         const at = a.createdAt ?? a.at
         return (
           <Box key={k(`row-${rowKey(a)}`)} flexDirection="column">
@@ -1202,13 +1193,6 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
           </Box>
         )
       })}
-      {isStacked && list.length > STACK_ROWS && (
-        <Box flexDirection="row">
-          <Button key={k('more')} onPress={() => update($, showsAll, () => !all)}>
-            {all ? 'Show less' : `Show ${hidden} more`}
-          </Button>
-        </Box>
-      )}
       <Box flexDirection="row" gap={1}>
         {/* Send shows only with something to send; "Waiting…" while a send is queued. */}
         {waiting > 0 && (
@@ -1222,15 +1206,15 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
           </Button>
         )}
         <Button key={k('all-right')} plain onPress={async () => {
-          // Only rows the person can see: hidden ones are never marked unseen.
-          const seen = shown.map(uid)
+          // Only the rows drawn here: one that came in since is never marked unseen.
+          const seen = list.map(uid)
           for (const id of seen) answeredHere.add(id)
           const at = await stamp($)
           await setItems($, l => l.map(a => (a.verdict === 'open' && seen.includes(uid(a)) ? { ...a, verdict: 'right' as const, isSent: false, at } : a)))
-          const kidKeys = shown.filter(a => isKid(a) && a.verdict === 'open').map(uid)
+          const kidKeys = list.filter(a => isKid(a) && a.verdict === 'open').map(uid)
           await setKids($, kidKeys, a => ({ ...a, verdict: 'right' as const, isSent: false }))
           await openPane($)
-        }}>{hidden > 0 ? 'All shown are right' : 'All open are right'}</Button>
+        }}>All open are right</Button>
         {/* Asked: Cancel takes the place "Clear all" had, so a double press cancels. */}
         {confirm && <Button key={k('clear-no')} plain onPress={() => update($, confirmClear, () => 0)}>Cancel</Button>}
         {confirm && (

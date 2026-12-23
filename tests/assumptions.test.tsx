@@ -536,38 +536,15 @@ for (const surface of SURFACES) {
     expect(world.opened).not.toContain('assumptions')
   })
 
-  test(`in the stack the section keeps to its row budget (${surface})`, async ($, on) => {
+  test(`in the stack every item is drawn, and the last can be answered first (${surface})`, async ($, on) => {
     sectionBeneath(on)
-    await boot($, on, { host: true })
+    const world = await boot($, on, { host: true })
     for (let i = 1; i <= 9; i++) await logAssumption($, `Choice ${i}`)
     const ui = await $.ui.mount({ ...STACK, surface })
-    expect(await ui.find({ plugin: AP, key: 'as-right-A6' } as never)).toBeDefined()
-    expect(await ui.find({ plugin: AP, key: 'as-right-A7' } as never)).toBeUndefined()
-    expect((await ui.find({ plugin: AP, key: 'as-more' } as never))?.text).toBe('Show 3 more')
-    // "All shown are right" never marks a row the person did not see.
-    await ui.press({ plugin: AP, key: 'as-all-right' })
-    await ui.press({ plugin: AP, key: 'as-send' })
-    await ui.unmount()
-    const ui2 = await $.ui.mount({ ...STACK, surface })
-    expect(await ui2.find({ plugin: AP, key: 'as-right-A7' } as never)).toBeDefined()
-    expect(await ui2.find({ plugin: AP, key: 'as-more' } as never)).toBeUndefined()
-    await ui2.unmount()
-  })
-
-  test(`in the stack "Show N more" opens the rest with nothing answered (${surface})`, async ($, on) => {
-    sectionBeneath(on)
-    await boot($, on, { host: true })
-    for (let i = 1; i <= 9; i++) await logAssumption($, `Choice ${i}`)
-    const ui = await $.ui.mount({ ...STACK, surface })
-    await ui.press({ plugin: AP, key: 'as-more' })
-    expect(await ui.find({ plugin: AP, key: 'as-right-A9' } as never)).toBeDefined()
-    expect((await ui.find({ plugin: AP, key: 'as-more' } as never))?.text).toBe('Show less')
-    expect((await ui.find({ plugin: AP, key: 'as-all-right' } as never))?.text).toBe('All open are right')
-    // A hidden row can be answered alone.
+    for (let i = 1; i <= 9; i++) expect(await ui.find({ plugin: AP, key: `as-right-A${i}` } as never)).toBeDefined()
     await ui.press({ plugin: AP, key: 'as-wrong-A9' })
-    await ui.press({ plugin: AP, key: 'as-more' })
-    expect(await ui.find({ plugin: AP, key: 'as-right-A7' } as never)).toBeUndefined()
-    expect((await ui.find({ plugin: AP, key: 'as-more' } as never))?.text).toBe('Show 3 more')
+    await ui.press({ plugin: AP, key: 'as-send' })
+    expect(world.sent.at(-1)).toContain('A9 WRONG: Choice 9')
     await ui.unmount()
   })
 

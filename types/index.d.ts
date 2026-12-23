@@ -39,8 +39,6 @@ declare module 'claude-code' {
     'assumptions-pane': {
       items: Assumption[]
       isExpanded: boolean | null
-      // In the stack: every item is drawn, not only the first 6 ("Show N more").
-      showsAll: boolean
       editing: string | null
       nextId: number
       queued: string[]
