@@ -779,6 +779,23 @@ const setOne = async ($: EngineInterface, key: string, patch: Partial<Assumption
   await openPane($)
 }
 
+// Ignore: one item leaves the list for good, with nothing said to Claude. It is
+// recorded as gone, like in clearAll, so a stale save cannot bring it back.
+const ignoreOne = async ($: EngineInterface, key: string): Promise<void> => {
+  answeredHere.delete(key)
+  const kid = (await read($, kidsAtom)).find(k => uid(k) === key)
+  if (kid !== undefined) {
+    await dropKids($, [kid])
+  } else {
+    // First the saved list, so the merge below cannot miss the item's record.
+    await ensureSession($).catch(() => undefined)
+    await forget($, [key])
+    await setItems($, list => list.filter(a => uid(a) !== key))
+  }
+  await update($, editing, v => (v === key ? null : v))
+  await openPane($)
+}
+
 // --- Review -----------------------------------------------------------------
 
 // The answers the person gave that Claude has not seen yet.
@@ -1161,6 +1178,12 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
               <Button key={k(`edit-${rowKey(a)}`)} label="Change…" plain onPress={() => update($, editing, v => (v === uid(a) ? null : uid(a)))}>
                 <Text color="suggestion">Change…</Text>
               </Button>
+              {/* Not while its answer is on the way to Claude: it leaves by itself then. */}
+              {!queuedIds.includes(uid(a)) && !askedIds.has(uid(a)) && (
+                <Button key={k(`ignore-${rowKey(a)}`)} label="Ignore" plain onPress={() => ignoreOne($, uid(a))}>
+                  <Text dimColor>Ignore</Text>
+                </Button>
+              )}
             </Box>
             {editId === uid(a) && Input === undefined && <Text dimColor>  Type the change in the prompt box.</Text>}
             {editId === uid(a) && Input !== undefined && (

@@ -431,6 +431,22 @@ for (const surface of SURFACES) {
     await ui.unmount()
   })
 
+  test(`Ignore takes one item off the list for good and tells Claude nothing (${surface})`, async ($, on) => {
+    const stored = { 'assumptions:/tmp': { items: [one('A4', 'Keep'), one('A5', 'Irrelevant', 'wrong')], nextId: 6 } }
+    const world = await boot($, on, { stored })
+    const ui = await ownPane($, surface)
+    await ui.press({ key: 'ignore-A5' })
+    expect(await ui.find({ type: 'Text', text: /A5 Irrelevant/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /A4 Keep/ })).toBeDefined()
+    // Its answer goes too: nothing is left to send.
+    expect(await ui.find({ key: 'send' })).toBeUndefined()
+    expect(world.sent).toEqual([])
+    expect((savedAt(world).items as { id: string }[]).map(i => i.id)).toEqual(['A4'])
+    expect((savedAt(world) as { removed: string[] }).removed.some(r => r.startsWith('A5'))).toBe(true)
+    expect(JSON.stringify(await logAssumption($, 'Use blue'))).toContain('A6')
+    await ui.unmount()
+  })
+
   test(`XR2 Clear all: a double press lands on Cancel, Yes clears, the question expires (${surface})`, async ($, on) => {
     const stored = { 'assumptions:/tmp': { items: [one('A4', 'Keep', 'wrong')], nextId: 5 } }
     const world = await boot($, on, { stored })
@@ -1406,6 +1422,22 @@ test('SB7 Clear all in the main pane also clears the subsession items it shows',
   const theirs = world.kept[kidKey] as { items: unknown[]; removed: string[] }
   expect(theirs.items).toEqual([])
   expect(theirs.removed).toContain('A1@kid1')
+})
+
+test('SB7b Ignore in the main pane drops one subsession item from its own list', async ($, on) => {
+  const world = await boot($, on, {
+    env: MAIN,
+    stored: { [kidKey]: { items: [kidItem('A1', 'Irrelevant'), kidItem('A2', 'Keep')], nextId: 3, owners: { kid1: 1_000_000 } } },
+  })
+  await world.clock.advance(WATCH)
+  await settle()
+  const ui = await ownPane($, 'terminal')
+  await ui.press({ key: 'ignore-A1-kid1' })
+  const theirs = world.kept[kidKey] as { items: { id: string }[]; removed: string[] }
+  expect(theirs.items.map(i => i.id)).toEqual(['A2'])
+  expect(theirs.removed).toContain('A1@kid1')
+  expect(world.sent).toEqual([])
+  await ui.unmount()
 })
 
 test('SB8 an item under this pid logged before this process started is an older process\'s, and does not show', async ($, on) => {

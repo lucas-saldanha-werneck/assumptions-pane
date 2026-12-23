@@ -27,9 +27,9 @@ a terminal. It is not a screenshot:
 Assumptions · 2 open ────────── Hide
 ? A1 The table sorts by date, newest first  2026-11-25 18:02
   why: most recent entries matter most
-  [ Right ] [ Wrong ] Change…
+  [ Right ] [ Wrong ] Change… Ignore
 ? A2 Prices are shown in USD  2026-11-25 18:05
-  [ Right ] [ Wrong ] Change…
+  [ Right ] [ Wrong ] Change… Ignore
 All open are right Clear all
 ```
 
@@ -125,6 +125,7 @@ also loads in the desktop app's local Code sessions.
   question goes away by itself after 5 seconds. `/assumptions clear` empties it without asking.
 - Right and Wrong mark an item. Change… opens a text field for the fix. All open are right marks
   every open item at once.
+- Ignore takes one item off the list for good, for one that does not matter. Claude is told nothing.
 - Send hands your answers to Claude. If Claude is mid-turn, the review waits until the turn ends.
   If it is not delivered, your answers stay in the pane.
 - If you type a normal prompt instead, any answers not sent yet go along with it. If that prompt
