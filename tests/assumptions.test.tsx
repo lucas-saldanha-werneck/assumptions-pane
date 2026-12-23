@@ -431,6 +431,36 @@ for (const surface of SURFACES) {
     await ui.unmount()
   })
 
+  test(`"All open are right" asks first on a long list, not on a short one (${surface})`, async ($, on) => {
+    const world = await boot($, on)
+    for (let i = 1; i <= 6; i++) await logAssumption($, `Choice ${i}`)
+    let ui = await ownPane($, surface)
+    await ui.press({ key: 'all-right' })
+    expect(await ui.find({ key: 'all-yes' })).toBeUndefined()
+    expect((savedAt(world).items as { verdict: string }[]).every(i => i.verdict === 'right')).toBe(true)
+    for (let i = 7; i <= 13; i++) await logAssumption($, `Choice ${i}`)
+    await ui.unmount()
+    ui = await ownPane($, surface)
+    const open = () => (savedAt(world).items as { verdict: string }[]).filter(i => i.verdict === 'open').length
+    const keys = async () => (await ui.findAll({ type: 'Button' } as never)).map(b => (b as { key?: string }).key)
+    const before = await keys()
+    await ui.press({ key: 'all-right' })
+    expect(open()).toBe(7)
+    // A second press in the same place cancels.
+    expect((await keys())[before.indexOf('all-right')]).toBe('all-no')
+    await ui.press({ key: 'all-no' })
+    expect(open()).toBe(7)
+    // Left alone, the question goes away.
+    await ui.press({ key: 'all-right' })
+    await world.clock.advance(5000)
+    expect(await ui.find({ key: 'all-yes' })).toBeUndefined()
+    await ui.press({ key: 'all-right' })
+    await ui.press({ key: 'all-yes' })
+    expect(open()).toBe(0)
+    expect(await ui.find({ key: 'all-yes' })).toBeUndefined()
+    await ui.unmount()
+  })
+
   test(`Ignore takes one item off the list for good and tells Claude nothing (${surface})`, async ($, on) => {
     const stored = { 'assumptions:/tmp': { items: [one('A4', 'Keep'), one('A5', 'Irrelevant', 'wrong')], nextId: 6 } }
     const world = await boot($, on, { stored })

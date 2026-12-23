@@ -5,6 +5,7 @@ Versions are the `version` in `.claude-plugin/plugin.json`. Newest first.
 ## 0.6.5 (2026-12-22)
 
 - Fix: inside side-stack only the first 6 items were drawn, so the others could only be reached by answering the first ones. Every item is drawn now; scroll the pane to see them.
+- "All open are right" shows how many items it marks ("All 9 open are right"). With more than 6 open it asks first, because some may be out of sight.
 - New: each item has an "Ignore" button. The item leaves the list for good and Claude is told nothing. It also works on a subsession's item.
 
 ## 0.6.4 (2026-11-22)

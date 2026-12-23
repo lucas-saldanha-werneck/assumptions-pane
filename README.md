@@ -30,7 +30,7 @@ Assumptions · 2 open ────────── Hide
   [ Right ] [ Wrong ] Change… Ignore
 ? A2 Prices are shown in USD  2026-11-25 18:05
   [ Right ] [ Wrong ] Change… Ignore
-All open are right Clear all
+All 2 open are right Clear all
 ```
 
 Right is green, Wrong red, Change… in the accent color, and Clear all red. Send (`Send 1 to
@@ -124,7 +124,8 @@ also loads in the desktop app's local Code sessions.
   Yes, clear all. While it asks, Cancel sits where Clear all was, so a double press cancels. The
   question goes away by itself after 5 seconds. `/assumptions clear` empties it without asking.
 - Right and Wrong mark an item. Change… opens a text field for the fix. All open are right marks
-  every open item at once.
+  every open item at once; it shows how many, and with more than 6 open it asks first, since some may
+  be out of sight.
 - Ignore takes one item off the list for good, for one that does not matter. Claude is told nothing.
 - Send hands your answers to Claude. If Claude is mid-turn, the review waits until the turn ends.
   If it is not delivered, your answers stay in the pane.

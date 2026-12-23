@@ -22,6 +22,7 @@ const nextId = atom({ plugin: 'assumptions-pane', key: 'nextId' } as const, 1)
 const queued = atom({ plugin: 'assumptions-pane', key: 'queued' } as const, [])
 // "Clear all" pressed once: the stamp of that press (0 = not asked). It expires.
 const confirmClear = atom({ plugin: 'assumptions-pane', key: 'confirmClear' } as const, 0)
+const confirmRight = atom({ plugin: 'assumptions-pane', key: 'confirmRight' } as const, 0)
 // Where the list is saved: `assumptions:<folder>`, set at session start.
 const storeKey = atom({ plugin: 'assumptions-pane', key: 'storeKey' } as const, null)
 // The last "Clear all" (this session's or another's in the same folder).
@@ -55,6 +56,8 @@ const startedAtAtom = atom({ plugin: 'assumptions-pane', key: 'startedAt' } as c
 const subAtom = atom({ plugin: 'assumptions-pane', key: 'sub' } as const, null)
 
 const CONFIRM_MS = 5000
+// With more open items than this, some may be below the fold: "All … are right" asks first.
+const ASK_ABOVE = 6
 const MAX_REMOVED = 300
 // Each process marks its own items, so two sessions in one folder never mix up
 // two items that got the same number, and a correction goes to the Claude that
@@ -647,6 +650,7 @@ async function clearAll($: EngineInterface): Promise<void> {
   await dropKids($, await read($, kidsAtom))
   await update($, editing, () => null)
   await update($, confirmClear, () => 0)
+  await update($, confirmRight, () => 0)
 }
 
 // --- Pane -------------------------------------------------------------------
@@ -1077,13 +1081,16 @@ function capped(list: Assumption[]): Assumption[] {
   })
 }
 
-// First press of "Clear all": ask again for a few seconds, then forget it.
-async function askClear($: EngineInterface): Promise<void> {
+// First press of "Clear all", or of "All … are right" on a long list: ask again
+// for a few seconds, then forget it. One question at a time.
+async function askFirst($: EngineInterface, what: 'clear' | 'right'): Promise<void> {
+  const [asked, other] = what === 'clear' ? [confirmClear, confirmRight] : [confirmRight, confirmClear]
   const token = await stamp($)
-  await update($, confirmClear, () => token)
+  await update($, other, () => 0)
+  await update($, asked, () => token)
   try {
     $.clock.after(CONFIRM_MS, () => {
-      void update($, confirmClear, v => (v === token ? 0 : v)).catch(() => undefined)
+      void update($, asked, v => (v === token ? 0 : v)).catch(() => undefined)
     })
   } catch {
     // Without a timer the question stays until Cancel or Yes.
@@ -1116,6 +1123,7 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
   const expanded = (await read($, isExpanded)) ?? list.length > 0
   const queuedIds = await read($, queued)
   const confirm = (await read($, confirmClear)) > 0
+  const confirmAll = open > 0 && (await read($, confirmRight)) > 0
   const now = await nowMs($)
   // Every answer not sent yet counts, another session's too (Send hands those to it),
   // except one already handed over and waiting for that session.
@@ -1140,6 +1148,17 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
   )
   const header = heading($, e, look, 'assumptions-pane', 'Assumptions', `${open} open`, toggle)
   if (!expanded) return header
+  const allRight = async (): Promise<void> => {
+    await update($, confirmRight, () => 0)
+    // Only the rows drawn here: one that came in since is never marked unseen.
+    const seen = list.map(uid)
+    for (const id of seen) answeredHere.add(id)
+    const at = await stamp($)
+    await setItems($, l => l.map(a => (a.verdict === 'open' && seen.includes(uid(a)) ? { ...a, verdict: 'right' as const, isSent: false, at } : a)))
+    const kidKeys = list.filter(a => isKid(a) && a.verdict === 'open').map(uid)
+    await setKids($, kidKeys, a => ({ ...a, verdict: 'right' as const, isSent: false }))
+    await openPane($)
+  }
 
   return (
     <Box flexDirection="column" gap={1}>
@@ -1205,16 +1224,14 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
             Waiting for Claude…
           </Button>
         )}
-        <Button key={k('all-right')} plain onPress={async () => {
-          // Only the rows drawn here: one that came in since is never marked unseen.
-          const seen = list.map(uid)
-          for (const id of seen) answeredHere.add(id)
-          const at = await stamp($)
-          await setItems($, l => l.map(a => (a.verdict === 'open' && seen.includes(uid(a)) ? { ...a, verdict: 'right' as const, isSent: false, at } : a)))
-          const kidKeys = list.filter(a => isKid(a) && a.verdict === 'open').map(uid)
-          await setKids($, kidKeys, a => ({ ...a, verdict: 'right' as const, isSent: false }))
-          await openPane($)
-        }}>All open are right</Button>
+        {/* A long list asks first; Cancel takes the button's place, so a double press cancels. */}
+        {!confirmAll && (
+          <Button key={k('all-right')} plain onPress={() => (open > ASK_ABOVE ? askFirst($, 'right') : allRight())}>
+            {open > 1 ? `All ${open} open are right` : 'All open are right'}
+          </Button>
+        )}
+        {confirmAll && <Button key={k('all-no')} plain onPress={() => update($, confirmRight, () => 0)}>Cancel</Button>}
+        {confirmAll && <Button key={k('all-yes')} onPress={allRight}>{`Yes, all ${open} are right`}</Button>}
         {/* Asked: Cancel takes the place "Clear all" had, so a double press cancels. */}
         {confirm && <Button key={k('clear-no')} plain onPress={() => update($, confirmClear, () => 0)}>Cancel</Button>}
         {confirm && (
@@ -1223,7 +1240,7 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
           </Button>
         )}
         {!confirm && (
-          <Button key={k('clear')} label="Clear all" plain onPress={() => askClear($)}>
+          <Button key={k('clear')} label="Clear all" plain onPress={() => askFirst($, 'clear')}>
             <Text color="error">Clear all</Text>
           </Button>
         )}
