@@ -27,10 +27,10 @@ a terminal. It is not a screenshot:
 Assumptions · 2 open ────────── Hide
 ? A1 The table sorts by date, newest first  2026-11-25 18:02
   why: most recent entries matter most
-  [ Right ] [ Wrong ] Change…
+  [ Right ] [ Wrong ] Change… Ignore
 ? A2 Prices are shown in USD  2026-11-25 18:05
-  [ Right ] [ Wrong ] Change…
-All open are right Clear all
+  [ Right ] [ Wrong ] Change… Ignore
+All 2 open are right Clear all
 ```
 
 Right is green, Wrong red, Change… in the accent color, and Clear all red. Send (`Send 1 to
@@ -124,7 +124,9 @@ also loads in the desktop app's local Code sessions.
   Yes, clear all. While it asks, Cancel sits where Clear all was, so a double press cancels. The
   question goes away by itself after 5 seconds. `/assumptions clear` empties it without asking.
 - Right and Wrong mark an item. Change… opens a text field for the fix. All open are right marks
-  every open item at once.
+  every open item at once; it shows how many, and with more than 6 open it asks first, since some may
+  be out of sight.
+- Ignore takes one item off the list for good, for one that does not matter. Claude is told nothing.
 - Send hands your answers to Claude. If Claude is mid-turn, the review waits until the turn ends.
   If it is not delivered, your answers stay in the pane.
 - If you type a normal prompt instead, any answers not sent yet go along with it. If that prompt
@@ -173,9 +175,8 @@ one of these panes (assumptions-pane, idea-shelf, plan-checklist, clean-view), t
   side-stack goes away mid-session, the next new assumption or `/assumptions` brings the own pane
   back.
 - **With side-stack**: the mod does not open its own pane. Its part shows inside the Stack pane,
-  under the heading "Assumptions", with the same buttons. To keep room for the other parts it shows
-  at most 6 items at a time; the rest show as the first ones are answered and sent, and the button
-  reads "All shown are right" so a row you have not seen is never marked.
+  under the heading "Assumptions", with the same buttons. Every item is
+  listed; scroll the pane to see the rest.
 - When Claude logs a new assumption and the Stack pane is not open, or you run `/assumptions`, the
   mod asks side-stack for its pane with nothing in the chat: it counts its `showStack` value up,
   and side-stack (0.5.1 and later) opens its pane and answers with the same number. A new

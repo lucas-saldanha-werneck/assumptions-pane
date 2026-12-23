@@ -431,6 +431,52 @@ for (const surface of SURFACES) {
     await ui.unmount()
   })
 
+  test(`"All open are right" asks first on a long list, not on a short one (${surface})`, async ($, on) => {
+    const world = await boot($, on)
+    for (let i = 1; i <= 6; i++) await logAssumption($, `Choice ${i}`)
+    let ui = await ownPane($, surface)
+    await ui.press({ key: 'all-right' })
+    expect(await ui.find({ key: 'all-yes' })).toBeUndefined()
+    expect((savedAt(world).items as { verdict: string }[]).every(i => i.verdict === 'right')).toBe(true)
+    for (let i = 7; i <= 13; i++) await logAssumption($, `Choice ${i}`)
+    await ui.unmount()
+    ui = await ownPane($, surface)
+    const open = () => (savedAt(world).items as { verdict: string }[]).filter(i => i.verdict === 'open').length
+    const keys = async () => (await ui.findAll({ type: 'Button' } as never)).map(b => (b as { key?: string }).key)
+    const before = await keys()
+    await ui.press({ key: 'all-right' })
+    expect(open()).toBe(7)
+    // A second press in the same place cancels.
+    expect((await keys())[before.indexOf('all-right')]).toBe('all-no')
+    await ui.press({ key: 'all-no' })
+    expect(open()).toBe(7)
+    // Left alone, the question goes away.
+    await ui.press({ key: 'all-right' })
+    await world.clock.advance(5000)
+    expect(await ui.find({ key: 'all-yes' })).toBeUndefined()
+    await ui.press({ key: 'all-right' })
+    await ui.press({ key: 'all-yes' })
+    expect(open()).toBe(0)
+    expect(await ui.find({ key: 'all-yes' })).toBeUndefined()
+    await ui.unmount()
+  })
+
+  test(`Ignore takes one item off the list for good and tells Claude nothing (${surface})`, async ($, on) => {
+    const stored = { 'assumptions:/tmp': { items: [one('A4', 'Keep'), one('A5', 'Irrelevant', 'wrong')], nextId: 6 } }
+    const world = await boot($, on, { stored })
+    const ui = await ownPane($, surface)
+    await ui.press({ key: 'ignore-A5' })
+    expect(await ui.find({ type: 'Text', text: /A5 Irrelevant/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /A4 Keep/ })).toBeDefined()
+    // Its answer goes too: nothing is left to send.
+    expect(await ui.find({ key: 'send' })).toBeUndefined()
+    expect(world.sent).toEqual([])
+    expect((savedAt(world).items as { id: string }[]).map(i => i.id)).toEqual(['A4'])
+    expect((savedAt(world) as unknown as { removed: string[] }).removed.some(r => r.startsWith('A5'))).toBe(true)
+    expect(JSON.stringify(await logAssumption($, 'Use blue'))).toContain('A6')
+    await ui.unmount()
+  })
+
   test(`XR2 Clear all: a double press lands on Cancel, Yes clears, the question expires (${surface})`, async ($, on) => {
     const stored = { 'assumptions:/tmp': { items: [one('A4', 'Keep', 'wrong')], nextId: 5 } }
     const world = await boot($, on, { stored })
@@ -520,22 +566,16 @@ for (const surface of SURFACES) {
     expect(world.opened).not.toContain('assumptions')
   })
 
-  test(`in the stack the section keeps to its row budget (${surface})`, async ($, on) => {
+  test(`in the stack every item is drawn, and the last can be answered first (${surface})`, async ($, on) => {
     sectionBeneath(on)
-    await boot($, on, { host: true })
+    const world = await boot($, on, { host: true })
     for (let i = 1; i <= 9; i++) await logAssumption($, `Choice ${i}`)
     const ui = await $.ui.mount({ ...STACK, surface })
-    expect(await ui.find({ plugin: AP, key: 'as-right-A6' } as never)).toBeDefined()
-    expect(await ui.find({ plugin: AP, key: 'as-right-A7' } as never)).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: /\+3 more/ })).toBeDefined()
-    // "All shown are right" never marks a row the person did not see.
-    await ui.press({ plugin: AP, key: 'as-all-right' })
+    for (let i = 1; i <= 9; i++) expect(await ui.find({ plugin: AP, key: `as-right-A${i}` } as never)).toBeDefined()
+    await ui.press({ plugin: AP, key: 'as-wrong-A9' })
     await ui.press({ plugin: AP, key: 'as-send' })
+    expect(world.sent.at(-1)).toContain('A9 WRONG: Choice 9')
     await ui.unmount()
-    const ui2 = await $.ui.mount({ ...STACK, surface })
-    expect(await ui2.find({ plugin: AP, key: 'as-right-A7' } as never)).toBeDefined()
-    expect(await ui2.find({ type: 'Text', text: /\+3 more/ })).toBeUndefined()
-    await ui2.unmount()
   })
 
   test(`without side-stack nothing changes: own pane, nothing drawn in the stack (${surface})`, async ($, on) => {
@@ -1389,6 +1429,22 @@ test('SB7 Clear all in the main pane also clears the subsession items it shows',
   const theirs = world.kept[kidKey] as { items: unknown[]; removed: string[] }
   expect(theirs.items).toEqual([])
   expect(theirs.removed).toContain('A1@kid1')
+})
+
+test('SB7b Ignore in the main pane drops one subsession item from its own list', async ($, on) => {
+  const world = await boot($, on, {
+    env: MAIN,
+    stored: { [kidKey]: { items: [kidItem('A1', 'Irrelevant'), kidItem('A2', 'Keep')], nextId: 3, owners: { kid1: 1_000_000 } } },
+  })
+  await world.clock.advance(WATCH)
+  await settle()
+  const ui = await ownPane($, 'terminal')
+  await ui.press({ key: 'ignore-A1-kid1' })
+  const theirs = world.kept[kidKey] as { items: { id: string }[]; removed: string[] }
+  expect(theirs.items.map(i => i.id)).toEqual(['A2'])
+  expect(theirs.removed).toContain('A1@kid1')
+  expect(world.sent).toEqual([])
+  await ui.unmount()
 })
 
 test('SB8 an item under this pid logged before this process started is an older process\'s, and does not show', async ($, on) => {

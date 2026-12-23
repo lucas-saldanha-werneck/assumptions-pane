@@ -43,6 +43,8 @@ declare module 'claude-code' {
       nextId: number
       queued: string[]
       confirmClear: number
+      // The same for "All … are right" on a list of more than 6 open items.
+      confirmRight: number
       storeKey: string | null
       clearedAt: number
       removed: string[]
