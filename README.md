@@ -174,8 +174,9 @@ one of these panes (assumptions-pane, idea-shelf, plan-checklist, clean-view), t
   back.
 - **With side-stack**: the mod does not open its own pane. Its part shows inside the Stack pane,
   under the heading "Assumptions", with the same buttons. To keep room for the other parts it shows
-  at most 6 items at a time; the rest show as the first ones are answered and sent, and the button
-  reads "All shown are right" so a row you have not seen is never marked.
+  the first 6 items; "Show N more" opens the rest ("Show less" goes back), with nothing to answer
+  first. While some are hidden the button reads "All shown are right", so a row you have not seen is
+  never marked.
 - When Claude logs a new assumption and the Stack pane is not open, or you run `/assumptions`, the
   mod asks side-stack for its pane with nothing in the chat: it counts its `showStack` value up,
   and side-stack (0.5.1 and later) opens its pane and answers with the same number. A new

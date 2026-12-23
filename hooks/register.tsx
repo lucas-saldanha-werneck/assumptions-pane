@@ -15,6 +15,8 @@ const PANE = 'assumptions'
 const items = atom({ plugin: 'assumptions-pane', key: 'items' } as const, [])
 // null = not chosen yet: open while the list has anything. Hide/Show sets it; a new assumption opens it.
 const isExpanded = atom({ plugin: 'assumptions-pane', key: 'isExpanded' } as const, null)
+// In the stack: the person pressed "Show N more", so every item is drawn, not only the first STACK_ROWS.
+const showsAll = atom({ plugin: 'assumptions-pane', key: 'showsAll' } as const, false)
 const editing = atom({ plugin: 'assumptions-pane', key: 'editing' } as const, null)
 // Numbers keep counting after a clear and after a reload, so A3 in the chat always means one item.
 const nextId = atom({ plugin: 'assumptions-pane', key: 'nextId' } as const, 1)
@@ -55,7 +57,7 @@ const startedAtAtom = atom({ plugin: 'assumptions-pane', key: 'startedAt' } as c
 const subAtom = atom({ plugin: 'assumptions-pane', key: 'sub' } as const, null)
 
 // In the stack, the section keeps to this many items so it cannot push the
-// other sections off screen. The rest come in as answered ones leave.
+// other sections off screen. "Show N more" draws the rest.
 const STACK_ROWS = 6
 const CONFIRM_MS = 5000
 const MAX_REMOVED = 300
@@ -1117,7 +1119,8 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
     if (name !== undefined) return name
     return elsewhere.has(uid(a)) ? 'other session' : undefined
   }
-  const shown = isStacked ? list.slice(0, STACK_ROWS) : list
+  const all = await read($, showsAll)
+  const shown = isStacked && !all ? list.slice(0, STACK_ROWS) : list
   const hidden = list.length - shown.length
 
   // Empty: the heading alone, nothing to show or hide.
@@ -1176,7 +1179,13 @@ async function drawSection<E extends ResolveInput>($: EngineInterface, e: E, loo
           </Box>
         )
       })}
-      {hidden > 0 && <Text dimColor>+{hidden} more</Text>}
+      {isStacked && list.length > STACK_ROWS && (
+        <Box flexDirection="row">
+          <Button key={k('more')} onPress={() => update($, showsAll, () => !all)}>
+            {all ? 'Show less' : `Show ${hidden} more`}
+          </Button>
+        </Box>
+      )}
       <Box flexDirection="row" gap={1}>
         {/* Send shows only with something to send; "Waiting…" while a send is queued. */}
         {waiting > 0 && (
