@@ -1084,13 +1084,14 @@ function capped(list: Assumption[]): Assumption[] {
 // First press of "Clear all", or of "All … are right" on a long list: ask again
 // for a few seconds, then forget it. One question at a time.
 async function askFirst($: EngineInterface, what: 'clear' | 'right'): Promise<void> {
-  const [asked, other] = what === 'clear' ? [confirmClear, confirmRight] : [confirmRight, confirmClear]
   const token = await stamp($)
-  await update($, other, () => 0)
-  await update($, asked, () => token)
+  const isClear = what === 'clear'
+  await update($, confirmClear, () => (isClear ? token : 0))
+  await update($, confirmRight, () => (isClear ? 0 : token))
   try {
     $.clock.after(CONFIRM_MS, () => {
-      void update($, asked, v => (v === token ? 0 : v)).catch(() => undefined)
+      void update($, confirmClear, v => (v === token ? 0 : v)).catch(() => undefined)
+      void update($, confirmRight, v => (v === token ? 0 : v)).catch(() => undefined)
     })
   } catch {
     // Without a timer the question stays until Cancel or Yes.

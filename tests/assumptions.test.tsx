@@ -472,7 +472,7 @@ for (const surface of SURFACES) {
     expect(await ui.find({ key: 'send' })).toBeUndefined()
     expect(world.sent).toEqual([])
     expect((savedAt(world).items as { id: string }[]).map(i => i.id)).toEqual(['A4'])
-    expect((savedAt(world) as { removed: string[] }).removed.some(r => r.startsWith('A5'))).toBe(true)
+    expect((savedAt(world) as unknown as { removed: string[] }).removed.some(r => r.startsWith('A5'))).toBe(true)
     expect(JSON.stringify(await logAssumption($, 'Use blue'))).toContain('A6')
     await ui.unmount()
   })
